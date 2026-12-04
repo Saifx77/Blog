@@ -59,22 +59,19 @@ var NAME="مقالات وخواطر",v=document.getElementById("view"),POSTS=[];
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
 function hid(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return "p"+(h>>>0).toString(36)}
 function readLabel(n){var a=n.toLocaleString("ar-EG");return n===1?"دقيقة واحدة":n===2?"دقيقتان":n<=10?a+" دقائق":a+" دقيقة"}
-function parse(txt){
- return txt.replace(/\r/g,"").split(/\n-{3,}[ \t]*(?:\n|$)/).map(function(blk){
-  blk=blk.trim();if(!blk)return null;
-  var head={},lines=blk.split("\n"),i=0;
-  for(;i<lines.length;i++){var m=lines[i].match(/^(العنوان|التصنيف|التاريخ|الرابط)\s*:\s*(.*)$/);if(!m)break;head[m[1]]=m[2].trim()}
-  var body=lines.slice(i).join("\n").trim();
-  if(!head["العنوان"]||!body)return null;
-  var parts=body.split(/\n\s*\n/).map(function(s){return s.trim()}).filter(Boolean);
-  var plain=parts.filter(function(s){return s.charAt(0)!==">"&&s.charAt(0)!=="["})[0]||parts[0];
-  var sum=plain.length>120?plain.slice(0,120).replace(/\s+\S*$/,"")+"…":plain;
-  return {id:head["الرابط"]||hid(head["العنوان"]),title:head["العنوان"],tag:head["التصنيف"]||"خواطر",date:head["التاريخ"]||"",read:readLabel(Math.max(1,Math.ceil(body.split(/\s+/).length/180))),summary:sum,parts:parts};
- }).filter(Boolean);
+function fmt(d){return /^\d{4}-\d{2}-\d{2}/.test(d)?new Date(d.slice(0,10)+"T12:00:00").toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric"}):(d||"")}
+function norm(raw){
+ var title=String(raw.title||"").trim(),body=String(raw.body||"").replace(/\r/g,"").trim();
+ if(!title||!body)return null;
+ var parts=body.split(/\n\s*\n/).map(function(s){return s.trim()}).filter(Boolean);
+ var plain=parts.filter(function(s){return s.charAt(0)!==">"&&s.charAt(0)!=="["})[0]||parts[0];
+ var sum=plain.length>120?plain.slice(0,120).replace(/\s+\S*$/,"")+"…":plain;
+ if(raw.image)parts.unshift("[صورة:"+raw.image+"]");
+ return {id:hid(title),title:title,tag:String(raw.tag||"خواطر"),sort:String(raw.date||""),date:fmt(String(raw.date||"")),read:readLabel(Math.max(1,Math.ceil(body.split(/\s+/).length/180))),summary:sum,parts:parts};
 }
 function part(s){
  var m=s.match(/^\[صورة:\s*(.+?)\s*\]$/);
- if(m)return '<figure><img src="'+esc(m[1]).replace(/"/g,"&quot;")+'" alt=""></figure>';
+ if(m)return '<figure><img src="'+esc(m[1].replace(/^\//,"")).replace(/"/g,"&quot;")+'" alt=""></figure>';
  if(s.charAt(0)===">")return "<blockquote>"+esc(s.slice(1).trim())+"</blockquote>";
  return "<p>"+esc(s).replace(/\n/g,"<br>")+"</p>";
 }
@@ -99,7 +96,7 @@ function route(){
  window.scrollTo(0,0);
 }
 window.addEventListener("hashchange",route);
-fetch("posts.txt",{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){POSTS=parse(t);route()}).catch(function(){v.innerHTML='<p class="intro">تعذر تحميل المقالات. تأكد من وجود الملف posts.txt بجانب الصفحة.</p>'});
+fetch("posts.json",{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){POSTS=(d.posts||[]).map(norm).filter(Boolean).sort(function(x,y){return x.sort<y.sort?1:x.sort>y.sort?-1:0});route()}).catch(function(){v.innerHTML='<p class="intro">تعذر تحميل المقالات. تأكد من وجود الملف posts.json بجانب الصفحة.</p>'});
 document.getElementById("y").textContent=new Date().getFullYear();
 document.getElementById("theme").onclick=function(){
  var r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
