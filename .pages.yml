@@ -1,0 +1,30 @@
+media:
+  input: images
+  output: /images
+content:
+  - name: posts
+    label: المقالات
+    type: file
+    path: posts.json
+    format: json
+    fields:
+      - name: posts
+        label: المقالات
+        type: object
+        list: true
+        fields:
+          - name: title
+            label: العنوان
+            type: string
+          - name: tag
+            label: التصنيف
+            type: string
+          - name: date
+            label: التاريخ
+            type: date
+          - name: image
+            label: صورة (اختياري)
+            type: image
+          - name: body
+            label: النص
+            type: text
