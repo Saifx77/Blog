@@ -22,9 +22,29 @@ content:
           - name: date
             label: التاريخ
             type: date
-          - name: image
-            label: صورة (اختياري)
-            type: image
-          - name: body
-            label: النص
-            type: text
+          - name: blocks
+            label: محتوى المقال (رتّب الأجزاء كما تريد)
+            type: block
+            list: true
+            blocks:
+              - name: text
+                label: فقرة أو أكثر
+                fields:
+                  - name: text
+                    label: النص (افصل الفقرات بسطر فارغ)
+                    type: text
+              - name: image
+                label: صورة
+                fields:
+                  - name: image
+                    label: الصورة
+                    type: image
+                  - name: caption
+                    label: وصف الصورة (اختياري)
+                    type: string
+              - name: quote
+                label: اقتباس بارز
+                fields:
+                  - name: text
+                    label: النص
+                    type: text
