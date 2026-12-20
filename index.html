@@ -27,7 +27,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
 article h1{font-family:"IBM Plex Sans Arabic",sans-serif;font-weight:700;font-size:2.2rem;line-height:1.5;margin:.5rem 0 .25rem}
 article p{margin:0 0 1.4rem}
 article blockquote{margin:2rem 0;padding:0 1.25rem 0 0;border-inline-start:3px solid var(--accent);font-size:1.3rem}
-.back{display:inline-block;color:var(--accent);text-decoration:none;font-size:1rem;border:1px solid var(--line);border-radius:6px;padding:.1rem .9rem;margin-bottom:.5rem}.back:hover{border-color:var(--accent)}.tools{display:flex;gap:.6rem;margin:2rem 0 0}.btn.danger{color:var(--accent);border-color:var(--accent)}figure{margin:1.8rem 0}figure img{max-width:100%;height:auto;border-radius:6px;display:block}
+.back{display:inline-block;color:var(--accent);text-decoration:none;font-size:1rem;border:1px solid var(--line);border-radius:6px;padding:.1rem .9rem;margin-bottom:.5rem}.back:hover{border-color:var(--accent)}.tools{display:flex;gap:.6rem;margin:2rem 0 0}.btn.danger{color:var(--accent);border-color:var(--accent)}figure{margin:1.8rem 0}figure img{max-width:100%;height:auto;border-radius:6px;display:block;margin-inline:auto}figcaption{margin-top:.6rem;color:var(--mute);font-size:.95rem;line-height:1.7;text-align:center}
 footer{margin-top:3rem;color:var(--mute);font-size:.95rem}
 button.theme{background:none;border:1px solid var(--line);color:var(--mute);border-radius:6px;padding:.1rem .6rem;font:inherit;font-size:.95rem;cursor:pointer;margin-inline-start:1.25rem}
 #fab{position:fixed;left:1.25rem;bottom:calc(1.25rem + env(safe-area-inset-bottom,0px));width:3.4rem;height:3.4rem;border-radius:50%;border:0;background:var(--accent);color:var(--bg);cursor:pointer;display:flex;align-items:center;justify-content:center}
@@ -60,20 +60,38 @@ function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").repl
 function hid(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return "p"+(h>>>0).toString(36)}
 function readLabel(n){var a=n.toLocaleString("ar-EG");return n===1?"دقيقة واحدة":n===2?"دقيقتان":n<=10?a+" دقائق":a+" دقيقة"}
 function fmt(d){return /^\d{4}-\d{2}-\d{2}/.test(d)?new Date(d.slice(0,10)+"T12:00:00").toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric"}):(d||"")}
-function norm(raw){
- var title=String(raw.title||"").trim(),body=String(raw.body||"").replace(/\r/g,"").trim();
- if(!title||!body)return null;
- var parts=body.split(/\n\s*\n/).map(function(s){return s.trim()}).filter(Boolean);
- var plain=parts.filter(function(s){return s.charAt(0)!==">"&&s.charAt(0)!=="["})[0]||parts[0];
- var sum=plain.length>120?plain.slice(0,120).replace(/\s+\S*$/,"")+"…":plain;
- if(raw.image)parts.unshift("[صورة:"+raw.image+"]");
- return {id:hid(title),title:title,tag:String(raw.tag||"خواطر"),sort:String(raw.date||""),date:fmt(String(raw.date||"")),read:readLabel(Math.max(1,Math.ceil(body.split(/\s+/).length/180))),summary:sum,parts:parts};
+function attr(s){return esc(s).replace(/"/g,"&quot;")}
+function imgSrc(s){s=String(s).trim();return /^(https?:)?\/\//.test(s)?s:s.replace(/^\/+/,"")}
+function textParts(txt){
+ return String(txt||"").replace(/\r/g,"").split(/\n\s*\n/).map(function(s){return s.trim()}).filter(Boolean).map(function(s){
+  var m=s.match(/^\[صورة:\s*(.+?)\s*\]$/);
+  if(m)return {t:"img",src:m[1],cap:""};
+  if(s.charAt(0)===">")return {t:"q",s:s.slice(1).trim()};
+  return {t:"p",s:s};
+ });
 }
-function part(s){
- var m=s.match(/^\[صورة:\s*(.+?)\s*\]$/);
- if(m)return '<figure><img src="'+esc(m[1].replace(/^\//,"")).replace(/"/g,"&quot;")+'" alt=""></figure>';
- if(s.charAt(0)===">")return "<blockquote>"+esc(s.slice(1).trim())+"</blockquote>";
- return "<p>"+esc(s).replace(/\n/g,"<br>")+"</p>";
+function blockParts(b){
+ if(!b||typeof b!=="object")return [];
+ var k=b._block||b.type||"text";
+ if(k==="image")return b.image?[{t:"img",src:String(b.image),cap:String(b.caption||"").trim()}]:[];
+ if(k==="quote"){var q=String(b.text||"").trim();return q?[{t:"q",s:q}]:[]}
+ return textParts(b.text);
+}
+function norm(raw){
+ var title=String(raw.title||"").trim(),parts=[];
+ if(Array.isArray(raw.blocks)&&raw.blocks.length){raw.blocks.forEach(function(b){parts=parts.concat(blockParts(b))})}
+ else{if(raw.image)parts.push({t:"img",src:String(raw.image),cap:""});parts=parts.concat(textParts(raw.body))}
+ if(!title||!parts.length)return null;
+ var words=parts.filter(function(p){return p.t!=="img"}).map(function(p){return p.s}).join(" ").split(/\s+/).filter(Boolean).length;
+ var first=parts.filter(function(p){return p.t==="p"})[0]||parts.filter(function(p){return p.t==="q"})[0];
+ var plain=first?first.s:"";
+ var sum=plain.length>120?plain.slice(0,120).replace(/\s+\S*$/,"")+"…":plain;
+ return {id:hid(title),title:title,tag:String(raw.tag||"خواطر"),sort:String(raw.date||""),date:fmt(String(raw.date||"")),read:readLabel(Math.max(1,Math.ceil(words/180))),summary:sum,parts:parts};
+}
+function part(p){
+ if(p.t==="img")return '<figure><img src="'+attr(imgSrc(p.src))+'" alt="'+attr(p.cap)+'" loading="lazy">'+(p.cap?'<figcaption>'+esc(p.cap)+'</figcaption>':'')+'</figure>';
+ if(p.t==="q")return "<blockquote>"+esc(p.s)+"</blockquote>";
+ return "<p>"+esc(p.s).replace(/\n/g,"<br>")+"</p>";
 }
 function meta(p){return '<div class="meta"><span class="tag">'+esc(p.tag)+'</span>'+(p.date?' | '+esc(p.date):'')+' | '+p.read+'</div>'}
 function home(){
